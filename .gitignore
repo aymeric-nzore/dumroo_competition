@@ -12,6 +12,8 @@ wheels/
 *.zip
 *.duckdb
 .env
+.env.*
+!.env.example
 coherent-clinical-data-csv/
 
 # Frontend-generated files

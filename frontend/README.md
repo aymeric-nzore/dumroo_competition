@@ -1,10 +1,23 @@
 # Frontend Next.js
 
-This directory is reserved for the Next.js frontend. The visual interface is not implemented yet.
+Dashboard Next.js App Router pour consulter le résultat officiel, l’audit des données et interroger l’API en langage naturel.
 
-When the frontend is added, use Next.js with this directory as the Vercel project root directory and configure:
+## Configuration locale
 
-- `NEXT_PUBLIC_API_URL`: public base URL of the deployed FastAPI backend, including `/api` when using the Vercel Python entrypoint.
-- No `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `GOOGLE_API_KEY`, or `HMAC_SECRET_SALT` in Next.js public environment variables.
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
 
-The backend and frontend can then be deployed as two Vercel projects from this repository.
+La seule variable publique nécessaire est `NEXT_PUBLIC_API_URL`. Pour une API locale, utilisez `http://localhost:8000`. Pour le point d’entrée Vercel du backend, incluez son préfixe `/api` dans l’URL.
+
+Les secrets de backend restent exclusivement côté serveur et ne sont jamais référencés par le frontend.
+
+## Vérification et déploiement
+
+```bash
+npm run build
+```
+
+Sur Vercel, créez un projet avec `frontend/` comme root directory et définissez `NEXT_PUBLIC_API_URL` dans les variables d’environnement du projet.

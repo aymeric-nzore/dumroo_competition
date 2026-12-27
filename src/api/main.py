@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import os
 from pathlib import Path
 from typing import Any, Iterator
 
 import duckdb
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..agent.query_graph import (
@@ -21,6 +23,20 @@ from ..pipeline.metrics import RESEARCH_QUESTION_SQL, build_audit_report
 from ..schemas.query_spec import ClinicalQuerySpec
 
 app = FastAPI(title="Dumroo Clinical Platform")
+frontend_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_URL", "http://localhost:3000,http://127.0.0.1:3000"
+    ).split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=frontend_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 app.state.db_path = None
 app.state.llm = None
 app.state.query_graph_factory = create_query_graph
