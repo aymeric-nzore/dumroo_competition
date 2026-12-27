@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+*.csv
+*.zip
+*.duckdb
+.env
+coherent-clinical-data-csv/
+
+# Frontend-generated files
+node_modules/
+.next/
+
+# Test, audit and Vercel-generated files
+.pytest_cache/
+.vercel/
+vercel-output/
+audit_report.json

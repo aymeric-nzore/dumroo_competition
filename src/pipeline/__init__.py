@@ -1,0 +1,1 @@
+"""Deterministic DuckDB pipeline modules."""
