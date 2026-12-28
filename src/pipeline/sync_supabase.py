@@ -425,11 +425,13 @@ def main() -> int:
             str(args.duckdb_path or get_duckdb_path()), read_only=True
         )
         postgres_connection = psycopg.connect(
-            database_url, autocommit=args.dry_run, prepare_threshold=None
+            database_url, autocommit=False, prepare_threshold=None
         )
         if args.dry_run:
-            postgres_connection.execute("SET default_transaction_read_only = on")
+            postgres_connection.execute("SET TRANSACTION READ ONLY")
         else:
+            postgres_connection.execute("SET default_transaction_read_only = off")
+            postgres_connection.execute("SET transaction_read_only = off")
             postgres_connection.execute("SET statement_timeout = '15min'")
         report = run_sync(
             duck_connection,
@@ -437,7 +439,9 @@ def main() -> int:
             dry_run=args.dry_run,
             batch_size=args.batch_size,
         )
-        if not args.dry_run:
+        if args.dry_run:
+            postgres_connection.rollback()
+        else:
             postgres_connection.commit()
     except Exception as exc:
         # Do not serialize exception messages: driver errors can contain conninfo.

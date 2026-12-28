@@ -36,9 +36,11 @@ def connect_database(*, duckdb_path: str | Path | None = None) -> Any:
         database_url = get_database_url()
         if not database_url:
             raise RuntimeError("DATABASE_URL is required for the Supabase backend")
-        connection = psycopg.connect(database_url, autocommit=True)
+        connection = psycopg.connect(
+            database_url, autocommit=False, prepare_threshold=None
+        )
         try:
-            connection.execute("SET default_transaction_read_only = on")
+            connection.execute("SET TRANSACTION READ ONLY")
         except Exception:
             connection.close()
             raise
