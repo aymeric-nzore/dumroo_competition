@@ -13,12 +13,12 @@ const sourceSerif = Source_Serif_4({
 
 export const metadata = {
   title: "Dumroo — Clinical observatory",
-  description: "Résultats de cohorte et audit de données cliniques.",
+  description: "Clinical cohort results and data audit.",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="fr" className={`${manrope.variable} ${sourceSerif.variable}`}>
+    <html lang="en" className={`${manrope.variable} ${sourceSerif.variable}`}>
       <body>{children}</body>
     </html>
   );

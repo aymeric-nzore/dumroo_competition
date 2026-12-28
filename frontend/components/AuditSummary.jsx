@@ -1,20 +1,20 @@
-const numberFormat = new Intl.NumberFormat("fr-FR");
+const numberFormat = new Intl.NumberFormat("en-US");
 
 const tableLabels = {
   patients: "Patients",
   conditions: "Conditions",
-  medications: "Médicaments",
+  medications: "Medications",
   observations: "Observations",
 };
 
 const ruleLabels = {
-  exact_deduplication: "Doublons exacts",
-  date_standardization: "Dates normalisées",
-  metformin_normalization: "Metformine harmonisée",
-  hba1c_ifcc_to_dcct: "HbA1c converti",
-  referential_integrity: "Intégrité référentielle",
-  chronology_integrity: "Chronologie valide",
-  invalid_csv_row: "Lignes CSV rejetées",
+  exact_deduplication: "Exact duplicates",
+  date_standardization: "Dates normalized",
+  metformin_normalization: "Metformin harmonized",
+  hba1c_ifcc_to_dcct: "HbA1c converted",
+  referential_integrity: "Referential integrity",
+  chronology_integrity: "Valid chronology",
+  invalid_csv_row: "Rejected CSV rows",
 };
 
 function RuleBar({ rule, maximum }) {
@@ -32,7 +32,7 @@ function RuleBar({ rule, maximum }) {
 
 export default function AuditSummary({ audit }) {
   if (!audit) {
-    return <section className="audit-panel loading-panel">Chargement du rapport d’audit…</section>;
+    return <section className="audit-panel loading-panel">Loading audit report…</section>;
   }
 
   const tableCounts = audit.table_counts || {};
@@ -59,11 +59,11 @@ export default function AuditSummary({ audit }) {
     <section className="audit-panel" aria-labelledby="audit-title">
       <div className="section-heading">
         <div>
-          <p className="section-kicker">Audit des données</p>
-          <h2 id="audit-title">Ce qui a été nettoyé.</h2>
+          <p className="section-kicker">Data audit</p>
+          <h2 id="audit-title">What was cleaned.</h2>
         </div>
         <span className="quarantine-badge">
-          {numberFormat.format(quarantine.total_rows || 0)} en quarantaine
+          {numberFormat.format(quarantine.total_rows || 0)} in quarantine
         </span>
       </div>
 
@@ -72,13 +72,13 @@ export default function AuditSummary({ audit }) {
           <div className="volume-item" key={table}>
             <span>{tableLabels[table] || table}</span>
             <strong>{numberFormat.format(counts.anonymous_rows)}</strong>
-            <small>lignes anonymes</small>
+            <small>anonymous rows</small>
           </div>
         ))}
       </div>
 
       <div className="audit-rules">
-        <h3>Règles les plus actives</h3>
+        <h3>Most active rules</h3>
         {rules.length ? (
           rules.map((rule) => (
             <RuleBar
@@ -88,12 +88,12 @@ export default function AuditSummary({ audit }) {
             />
           ))
         ) : (
-          <p>Aucune transformation corrective n’a été nécessaire.</p>
+          <p>No corrective transformations were necessary.</p>
         )}
       </div>
 
       <div className="quarantine-detail">
-        <h3>Quarantaine</h3>
+        <h3>Quarantine</h3>
         {quarantineReasons.length ? (
           <ul>
             {quarantineReasons.map(([reason, count]) => (
@@ -104,7 +104,7 @@ export default function AuditSummary({ audit }) {
             ))}
           </ul>
         ) : (
-          <p>Aucune ligne écartée. Les volumes sources sont réconciliés avec les tables anonymes.</p>
+          <p>No rows were excluded. Source volumes are reconciled with the anonymous tables.</p>
         )}
       </div>
     </section>

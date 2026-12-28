@@ -359,6 +359,40 @@ textarea:focus-visible {
   line-height: 1.65;
 }
 
+.preset-questions {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.preset-label {
+  color: #52716a;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.preset-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.query-panel .preset-button {
+  min-height: 36px;
+  padding: 8px 12px;
+  color: var(--petrol);
+  background: var(--paper);
+  border: 1px solid #b8d0c1;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.query-panel .preset-button:hover:not(:disabled) {
+  color: var(--white);
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
 .query-panel form {
   display: grid;
   gap: 10px;

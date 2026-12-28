@@ -18,6 +18,10 @@ from ..schemas.query_spec import ClinicalQuerySpec
 
 MAX_AUTO_REPAIR_ATTEMPTS = 3
 PRIVACY_GATE_MESSAGE = "Suppressed: cohort size < 10"
+ENGLISH_OUTPUT_INSTRUCTION = (
+    "Respond in English. Use English for any free-text description. "
+    "Return only a valid ClinicalQuerySpec JSON object and do not include patient data."
+)
 
 
 class QueryGraphState(TypedDict, total=False):
@@ -82,7 +86,7 @@ def _default_llm() -> Any:
     if not api_key:
         raise RuntimeError("GOOGLE_API_KEY is required for /query/ask")
     return ChatGoogleGenerativeAI(
-        model="gemini-1.5-pro",
+        model="gemini-3.5-flash-lite",
         api_key=api_key,
         temperature=0,
     )
@@ -177,7 +181,10 @@ def create_query_graph(
     def generate_spec(state: QueryGraphState) -> dict[str, Any]:
         try:
             selected_llm = llm if llm is not None else _default_llm()
-            response = _call_structured_llm(selected_llm, state["prompt"])
+            response = _call_structured_llm(
+                selected_llm,
+                f"{ENGLISH_OUTPUT_INSTRUCTION}\nOriginal request: {state['prompt']}",
+            )
             spec = _parse_structured_response(response)
             return {
                 "spec": spec,
@@ -219,6 +226,7 @@ def create_query_graph(
     def auto_repair(state: QueryGraphState) -> dict[str, Any]:
         retries = state.get("retries", 0) + 1
         repair_prompt = f"""
+{ENGLISH_OUTPUT_INSTRUCTION}
 Repair the following invalid clinical query JSON. Return only a valid
 ClinicalQuerySpec with intent=count_patients and no individual projections.
 Original request: {state['prompt']}

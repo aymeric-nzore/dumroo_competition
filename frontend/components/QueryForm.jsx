@@ -3,7 +3,23 @@
 import { useState } from "react";
 import { apiRequest } from "@/lib/api";
 
-const formatNumber = new Intl.NumberFormat("fr-FR");
+const formatNumber = new Intl.NumberFormat("en-US");
+
+const PRESET_QUESTIONS = [
+  {
+    label: "Official question",
+    prompt:
+      "How many patients aged 18 or older at metformin initiation, with type 2 diabetes, had at least one HbA1c test greater than 5.7% after their first metformin start?",
+  },
+  {
+    label: "Diabetes - broad cohort",
+    prompt: "How many patients have the SNOMED 44054006 diagnosis (diabetes)?",
+  },
+  {
+    label: "Restrictive cohort",
+    prompt: "How many patients had an HbA1c strictly greater than 999%?",
+  },
+];
 
 export default function QueryForm() {
   const [prompt, setPrompt] = useState("");
@@ -31,7 +47,7 @@ export default function QueryForm() {
       } else {
         setState({
           status: "error",
-          message: error.message || "La requête n’a pas pu être exécutée.",
+          message: error.message || "The request could not be executed.",
         });
       }
     }
@@ -39,43 +55,62 @@ export default function QueryForm() {
 
   return (
     <section className="query-panel" aria-labelledby="query-title">
-      <p className="section-kicker">Requête en langage naturel</p>
-      <h2 id="query-title">Demandez une cohorte.</h2>
+      <p className="section-kicker">Natural-language query</p>
+      <h2 id="query-title">Ask for a cohort.</h2>
       <p className="query-intro">
-        Décrivez les critères cliniques en une phrase. L’API valide la requête avant de compter.
+        Describe the clinical criteria in one sentence. The API validates the query before counting.
       </p>
+      <div className="preset-questions" role="group" aria-label="Preset questions">
+        <span className="preset-label">Preset questions</span>
+        <div className="preset-list">
+          {PRESET_QUESTIONS.map((question) => (
+            <button
+              key={question.label}
+              type="button"
+              className="preset-button"
+              disabled={state.status === "loading"}
+              onClick={() => {
+                setPrompt(question.prompt);
+                setState({ status: "idle" });
+              }}
+            >
+              {question.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <form onSubmit={handleSubmit}>
-        <label htmlFor="clinical-query">Votre question</label>
+        <label htmlFor="clinical-query">Your question</label>
         <textarea
           id="clinical-query"
           value={prompt}
           onChange={(event) => setPrompt(event.target.value)}
-          placeholder="Combien de patients diabétiques ont un HbA1c supérieur à 5,7 % après la metformine ?"
+          placeholder="How many patients with diabetes had an HbA1c greater than 5.7% after metformin?"
           rows={5}
           minLength={3}
           required
         />
         <button type="submit" disabled={state.status === "loading"}>
-          {state.status === "loading" ? "Interrogation en cours…" : "Interroger l’API"}
+          {state.status === "loading" ? "Querying the API…" : "Query the API"}
         </button>
       </form>
 
       {state.status === "success" && (
         <output className="query-result success" aria-live="polite">
-          <span>Cohorte autorisée</span>
+          <span>Authorized cohort</span>
           <strong>{formatNumber.format(state.count)} patients</strong>
-          {state.retries > 0 && <small>Requête corrigée après {state.retries} essai(s).</small>}
+          {state.retries > 0 && <small>Query corrected after {state.retries} attempt(s).</small>}
         </output>
       )}
       {state.status === "privacy" && (
         <output className="query-result privacy" role="alert">
           <strong>HTTP 403 — {state.message}</strong>
-          <span>La cohorte contient moins de 10 patients. Le résultat est masqué pour protéger les personnes.</span>
+          <span>The cohort contains fewer than 10 patients. The result is suppressed to protect individuals.</span>
         </output>
       )}
       {state.status === "error" && (
         <output className="query-result error" role="alert">
-          <strong>La requête n’a pas abouti</strong>
+          <strong>The request failed</strong>
           <span>{state.message}</span>
         </output>
       )}

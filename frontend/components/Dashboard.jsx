@@ -5,7 +5,7 @@ import { apiRequest } from "@/lib/api";
 import AuditSummary from "@/components/AuditSummary";
 import QueryForm from "@/components/QueryForm";
 
-const numberFormat = new Intl.NumberFormat("fr-FR");
+const numberFormat = new Intl.NumberFormat("en-US");
 
 export default function Dashboard() {
   const [research, setResearch] = useState(null);
@@ -21,7 +21,7 @@ export default function Dashboard() {
         setAudit(auditResult);
       })
       .catch((error) => {
-        if (active) setLoadError(error.message || "L’API est indisponible.");
+        if (active) setLoadError(error.message || "The API is unavailable.");
       });
     return () => {
       active = false;
@@ -33,33 +33,33 @@ export default function Dashboard() {
   return (
     <main className="dashboard">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Dumroo, accueil">
+        <a className="brand" href="#" aria-label="Dumroo, home">
           dumroo<span>clinical observatory</span>
         </a>
         <span className={`connection-state ${loadError ? "is-offline" : ""}`}>
-          {loadError ? "API indisponible" : research ? "Données synchronisées" : "Connexion à l’API"}
+          {loadError ? "API unavailable" : research ? "Data synchronized" : "Connecting to the API"}
         </span>
       </header>
 
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <p className="section-kicker">Question de recherche officielle</p>
-          <h1 id="hero-title">La cohorte, sans zone d’ombre.</h1>
+          <p className="section-kicker">Official research question</p>
+          <h1 id="hero-title">The cohort, without blind spots.</h1>
           <p>
-            Adultes de 18 ans ou plus au début de la metformine, avec diabète et HbA1c
-            supérieur à 5,7 % après l’initiation.
+            Adults aged 18 or older at metformin initiation, with diabetes and HbA1c
+            greater than 5.7% after initiation.
           </p>
         </div>
         <div className="cohort-card">
-          <span>Patients éligibles</span>
+          <span>Eligible patients</span>
           <strong data-testid="official-count">{count === undefined ? "—" : numberFormat.format(count)}</strong>
-          <small>résultat exact renvoyé par FastAPI</small>
+          <small>exact result returned by FastAPI</small>
         </div>
       </section>
 
       {loadError && (
         <div className="load-error" role="alert">
-          <strong>Les données ne peuvent pas être chargées.</strong>
+          <strong>The data could not be loaded.</strong>
           <span>{loadError}</span>
         </div>
       )}
@@ -71,7 +71,7 @@ export default function Dashboard() {
 
       <footer className="footer">
         <span>Dumroo clinical platform</span>
-        <span>Données pseudonymisées · privacy gate active</span>
+        <span>Pseudonymized data · privacy gate active</span>
       </footer>
     </main>
   );
