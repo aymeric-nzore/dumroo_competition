@@ -11,11 +11,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..analytics.trajectory import build_trajectory
 from ..agent.query_graph import (
     PRIVACY_GATE_MESSAGE,
     create_query_graph,
     execute_clinical_query,
     privacy_gate_error,
+    serialize_query_spec,
 )
 from ..config import get_duckdb_path, get_google_api_key
 from ..db import connect_database, get_sql_dialect
@@ -26,7 +28,7 @@ app = FastAPI(title="Dumroo Clinical Platform")
 frontend_origins = [
     origin.strip()
     for origin in os.getenv(
-        "FRONTEND_URL", "http://localhost:3000,http://127.0.0.1:3000"
+        "FRONTEND_URL", "http://localhost:3010,http://127.0.0.1:3010"
     ).split(",")
     if origin.strip()
 ]
@@ -141,6 +143,26 @@ def research_question() -> dict[str, int]:
     return _count_response(count)
 
 
+@app.get("/analytics/trajectory")
+def analytics_trajectory(
+    bin_months: int = 3,
+    window: str = "12",
+    window_months: str | None = None,
+) -> dict[str, Any]:
+    try:
+        dialect = get_sql_dialect()
+        with _db_connection() as connection:
+            return build_trajectory(
+                connection,
+                bin_months=bin_months,
+                window=window,
+                window_months=window_months,
+                dialect=dialect,
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/query/count")
 def query_count(spec: ClinicalQuerySpec) -> dict[str, int]:
     dialect = get_sql_dialect()
@@ -176,6 +198,12 @@ def query_ask(request: AskRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail="Query graph returned no count")
     response = _count_response(int(count))
     response["retries"] = int(result.get("retries", 0))
+    raw_query_spec = result.get("query_spec") or result.get("spec")
+    if raw_query_spec is None:
+        raise HTTPException(
+            status_code=500, detail="Query graph returned no validated query specification"
+        )
+    response["query_spec"] = serialize_query_spec(raw_query_spec)
     return response
 
 

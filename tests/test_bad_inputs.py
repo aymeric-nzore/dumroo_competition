@@ -147,6 +147,7 @@ def test_api_endpoints_with_cohort_of_ten(
         def invoke(self, state):
             return {
                 "result": {"count": 10, "patient_count": 10},
+                "spec": _full_query_spec(),
                 "error": None,
                 "retries": 0,
             }
@@ -174,6 +175,9 @@ def test_api_endpoints_with_cohort_of_ten(
         ask = client.post("/query/ask", json={"prompt": "Count eligible patients"})
         assert ask.status_code == 200
         assert ask.json()["count"] == 10
+        assert ask.json()["retries"] == 0
+        assert ask.json()["query_spec"]["diagnosis"]["snomed_code"] == "44054006"
+        assert "raw_spec" not in ask.json()
 
         audit = client.get("/audit/report")
         assert audit.status_code == 200

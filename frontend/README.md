@@ -10,7 +10,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-La seule variable publique nécessaire est `NEXT_PUBLIC_API_URL`. Pour une API locale, utilisez `http://localhost:8000`. Pour le point d’entrée Vercel du backend, incluez son préfixe `/api` dans l’URL.
+La seule variable publique nécessaire est `NEXT_PUBLIC_API_URL`. Pour une API locale, utilisez `http://localhost:8010`. Le script `npm run dev` sert le dashboard sur `http://localhost:3010`. Pour le point d’entrée Vercel du backend, incluez son préfixe `/api` dans l’URL.
 
 Les secrets de backend restent exclusivement côté serveur et ne sont jamais référencés par le frontend.
 

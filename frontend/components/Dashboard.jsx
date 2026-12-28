@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import AuditSummary from "@/components/AuditSummary";
 import QueryForm from "@/components/QueryForm";
+import TrajectoryExplorer from "@/components/TrajectoryExplorer";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
@@ -68,6 +69,8 @@ export default function Dashboard() {
         <AuditSummary audit={audit} />
         <QueryForm />
       </div>
+
+      <TrajectoryExplorer />
 
       <footer className="footer">
         <span>Dumroo clinical platform</span>

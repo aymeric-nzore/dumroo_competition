@@ -28,7 +28,7 @@ uv run pytest
 Start the API from the repository root:
 
 ```bash
-uv run uvicorn src.api.main:app --reload --port 8000
+uv run uvicorn src.api.main:app --reload --port 8010
 ```
 
 Start the frontend in a second terminal:
@@ -38,6 +38,9 @@ cd frontend
 npm install
 npm run dev
 ```
+
+The fixed local addresses are `http://localhost:8010` for the API and
+`http://localhost:3010` for the dashboard.
 
 The API uses DuckDB by default. Set `DATA_BACKEND=supabase` to read the synchronized PostgreSQL tables; the local pipeline remains DuckDB.
 
@@ -65,7 +68,7 @@ Dry-run validates source volumes and target schema in a read-only PostgreSQL ses
 ## Frontend
 
 From `frontend/`, use `npm run build` to verify a production build. Set
-`NEXT_PUBLIC_API_URL` (for example, `http://localhost:8000` for local development)
+`NEXT_PUBLIC_API_URL` (for example, `http://localhost:8010` for local development)
 in `frontend/.env.local`; no backend credentials belong in the frontend.
 
 ## Vercel deployment

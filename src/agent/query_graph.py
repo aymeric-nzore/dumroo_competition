@@ -28,6 +28,7 @@ class QueryGraphState(TypedDict, total=False):
     prompt: str
     raw_spec: Any
     spec: ClinicalQuerySpec | None
+    query_spec: dict[str, Any]
     validation_errors: list[str]
     retries: int
     result: dict[str, Any] | None
@@ -44,6 +45,13 @@ def privacy_gate_error(count: int | None) -> str | None:
     if count is not None and int(count) < 10:
         return PRIVACY_GATE_MESSAGE
     return None
+
+
+def serialize_query_spec(spec: ClinicalQuerySpec | Any) -> dict[str, Any]:
+    """Return only the validated, aggregate-oriented query specification."""
+
+    validated = ClinicalQuerySpec.model_validate(spec)
+    return validated.model_dump(mode="json", exclude_none=True)
 
 
 def _coerce_spec(value: Any) -> ClinicalQuerySpec:
@@ -277,7 +285,11 @@ Repair attempt: {retries}/{MAX_AUTO_REPAIR_ATTEMPTS}
             raise RuntimeError("A DuckDB connection or query executor is required")
         if isinstance(result, int):
             result = {"count": result, "patient_count": result}
-        return {"result": result, "error": None}
+        return {
+            "result": result,
+            "query_spec": serialize_query_spec(spec),
+            "error": None,
+        }
 
     def privacy_gate(state: QueryGraphState) -> dict[str, Any]:
         result = state.get("result") or {}
