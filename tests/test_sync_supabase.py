@@ -113,6 +113,6 @@ def test_insert_batches_removes_stale_hashes_when_tracking_source_rows():
     assert sent == 1
     assert any("sync_hashes" in batch[0] for batch in target.batches)
     assert any(
-        'DELETE FROM "patients_anon"' in query and "NOT IN" in query
+        'DELETE FROM "patients_anon"' in query and "NOT EXISTS" in query
         for query in target.queries
     )

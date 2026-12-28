@@ -162,6 +162,55 @@ def _batches(cursor: Any, batch_size: int) -> Iterator[Sequence[Any]]:
         yield rows
 
 
+def _insert_batches_copy(
+    target_cursor: Any,
+    table: str,
+    source_cursor: Any,
+    batch_size: int,
+    *,
+    hash_table: str | None = None,
+) -> int:
+    columns = TARGET_COLUMNS[table]
+    column_sql = ", ".join(_quote_identifier(column) for column in columns)
+    stage_table = "sync_stage"
+    target_cursor.execute(f"DROP TABLE IF EXISTS {_quote_identifier(stage_table)}")
+    target_cursor.execute(
+        f"CREATE TEMP TABLE {_quote_identifier(stage_table)} "
+        f"(LIKE {_quote_identifier(table)} INCLUDING DEFAULTS)"
+    )
+
+    rows_sent = 0
+    with target_cursor.copy(
+        f"COPY {_quote_identifier(stage_table)} ({column_sql}) FROM STDIN"
+    ) as copy:
+        for rows in _batches(source_cursor, batch_size):
+            for row in rows:
+                copy.write_row((_row_hash(table, row), *row))
+            rows_sent += len(rows)
+
+    if hash_table is not None:
+        target_cursor.execute(
+            f"INSERT INTO {_quote_identifier(hash_table)} (row_hash) "
+            f"SELECT row_hash FROM {_quote_identifier(stage_table)} "
+            "ON CONFLICT (row_hash) DO NOTHING"
+        )
+    target_cursor.execute(
+        f"INSERT INTO {_quote_identifier(table)} ({column_sql}) "
+        f"SELECT {column_sql} FROM {_quote_identifier(stage_table)} "
+        "ON CONFLICT (row_hash) DO NOTHING"
+    )
+    target_cursor.execute(f"DROP TABLE {_quote_identifier(stage_table)}")
+
+    if hash_table is not None:
+        target_cursor.execute(
+            f"DELETE FROM {_quote_identifier(table)} AS target "
+            "WHERE NOT EXISTS (SELECT 1 FROM "
+            f"{_quote_identifier(hash_table)} AS source_hashes "
+            "WHERE source_hashes.row_hash = target.row_hash)"
+        )
+    return rows_sent
+
+
 def _insert_batches(
     target_cursor: Any,
     table: str,
@@ -170,6 +219,11 @@ def _insert_batches(
     *,
     hash_table: str | None = None,
 ) -> int:
+    if hasattr(target_cursor, "copy"):
+        return _insert_batches_copy(
+            target_cursor, table, source_cursor, batch_size, hash_table=hash_table
+        )
+
     rows_sent = 0
     for rows in _batches(source_cursor, batch_size):
         hashed_rows = [(_row_hash(table, row), *row) for row in rows]
@@ -183,8 +237,10 @@ def _insert_batches(
         rows_sent += len(hashed_rows)
     if hash_table is not None:
         target_cursor.execute(
-            f"DELETE FROM {_quote_identifier(table)} "
-            f"WHERE row_hash NOT IN (SELECT row_hash FROM {_quote_identifier(hash_table)})"
+            f"DELETE FROM {_quote_identifier(table)} AS target "
+            "WHERE NOT EXISTS (SELECT 1 FROM "
+            f"{_quote_identifier(hash_table)} AS source_hashes "
+            "WHERE source_hashes.row_hash = target.row_hash)"
         )
     return rows_sent
 
@@ -332,8 +388,9 @@ def run_sync(
             )
             rows_sent += len(hashed)
         target_cursor.execute(
-            'DELETE FROM "audit_metrics" '
-            "WHERE row_hash NOT IN (SELECT row_hash FROM sync_hashes)"
+            'DELETE FROM "audit_metrics" AS target '
+            "WHERE NOT EXISTS (SELECT 1 FROM sync_hashes AS source_hashes "
+            "WHERE source_hashes.row_hash = target.row_hash)"
         )
 
         report.update(
@@ -367,9 +424,13 @@ def main() -> int:
         duck_connection = duckdb.connect(
             str(args.duckdb_path or get_duckdb_path()), read_only=True
         )
-        postgres_connection = psycopg.connect(database_url, autocommit=args.dry_run)
+        postgres_connection = psycopg.connect(
+            database_url, autocommit=args.dry_run, prepare_threshold=None
+        )
         if args.dry_run:
             postgres_connection.execute("SET default_transaction_read_only = on")
+        else:
+            postgres_connection.execute("SET statement_timeout = '15min'")
         report = run_sync(
             duck_connection,
             postgres_connection,
