@@ -37,4 +37,4 @@ pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.vercel]
-entrypoint = "api.[...path]:app"
+entrypoint = "main:app"
