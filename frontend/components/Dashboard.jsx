@@ -15,17 +15,23 @@ export default function Dashboard() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([apiRequest("/research-question"), apiRequest("/audit/report")])
-      .then(([researchResult, auditResult]) => {
-        if (!active) return;
-        setResearch(researchResult);
-        setAudit(auditResult);
-      })
-      .catch((error) => {
-        if (active) setLoadError(error.message || "The API is unavailable.");
-      });
+    const controller = new AbortController();
+    const loadSection = (path, onLoad) => {
+      apiRequest(path, { signal: controller.signal })
+        .then((result) => {
+          if (active) onLoad(result);
+        })
+        .catch((error) => {
+          if (active) setLoadError(error.message || "The API is unavailable.");
+        });
+    };
+
+    loadSection("/research-question", setResearch);
+    loadSection("/audit/report", setAudit);
+
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
