@@ -92,8 +92,13 @@ def _default_llm() -> Any:
     )
 
 
-def build_count_query(spec: ClinicalQuerySpec) -> tuple[str, list[Any]]:
+def build_count_query(
+    spec: ClinicalQuerySpec, *, dialect: str = "duckdb"
+) -> tuple[str, list[Any]]:
     """Translate a validated spec into a parameterized aggregate query."""
+
+    if dialect not in {"duckdb", "postgresql"}:
+        raise ValueError(f"Unsupported SQL dialect: {dialect}")
 
     ctes: list[str] = []
     parameters: list[Any] = []
@@ -153,19 +158,26 @@ def build_count_query(spec: ClinicalQuerySpec) -> tuple[str, list[Any]]:
         query += " JOIN qualifying_labs q ON q.anon_id = p.anon_id"
 
     if medication is not None and medication.min_age_at_first_start is not None:
-        query += " WHERE f.first_start >= p.birthdate + CAST(? AS INTEGER) * INTERVAL 1 YEAR"
+        if dialect == "duckdb":
+            query += " WHERE f.first_start >= p.birthdate + CAST(? AS INTEGER) * INTERVAL 1 YEAR"
+        else:
+            query += " WHERE f.first_start >= p.birthdate + make_interval(years => ?)"
         parameters.append(medication.min_age_at_first_start)
 
     if ctes:
         query = "WITH " + ", ".join(ctes) + " " + query
+    if dialect == "postgresql":
+        query = query.replace("?", "%s")
     return query, parameters
 
 
 def execute_clinical_query(
-    connection: duckdb.DuckDBPyConnection,
+    connection: Any,
     spec: ClinicalQuerySpec,
+    *,
+    dialect: str = "duckdb",
 ) -> dict[str, int]:
-    query, parameters = build_count_query(spec)
+    query, parameters = build_count_query(spec, dialect=dialect)
     count = int(connection.execute(query, parameters).fetchone()[0])
     return {"count": count, "patient_count": count}
 
@@ -173,8 +185,9 @@ def execute_clinical_query(
 def create_query_graph(
     llm: Any = None,
     *,
-    connection: duckdb.DuckDBPyConnection | None = None,
+    connection: Any = None,
     executor: Callable[[ClinicalQuerySpec], dict[str, Any]] | None = None,
+    dialect: str = "duckdb",
 ):
     """Build a compiled graph; LLM and executor are injectable for tests."""
 
@@ -259,7 +272,7 @@ Repair attempt: {retries}/{MAX_AUTO_REPAIR_ATTEMPTS}
         if executor is not None:
             result = executor(spec)
         elif connection is not None:
-            result = execute_clinical_query(connection, spec)
+            result = execute_clinical_query(connection, spec, dialect=dialect)
         else:
             raise RuntimeError("A DuckDB connection or query executor is required")
         if isinstance(result, int):

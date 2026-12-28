@@ -167,12 +167,25 @@ def _insert_batches(
     table: str,
     source_cursor: Any,
     batch_size: int,
+    *,
+    hash_table: str | None = None,
 ) -> int:
     rows_sent = 0
     for rows in _batches(source_cursor, batch_size):
         hashed_rows = [(_row_hash(table, row), *row) for row in rows]
         target_cursor.executemany(_insert_sql(table), hashed_rows)
+        if hash_table is not None:
+            target_cursor.executemany(
+                f"INSERT INTO {_quote_identifier(hash_table)} (row_hash) VALUES (%s) "
+                "ON CONFLICT (row_hash) DO NOTHING",
+                [(row[0],) for row in hashed_rows],
+            )
         rows_sent += len(hashed_rows)
+    if hash_table is not None:
+        target_cursor.execute(
+            f"DELETE FROM {_quote_identifier(table)} "
+            f"WHERE row_hash NOT IN (SELECT row_hash FROM {_quote_identifier(hash_table)})"
+        )
     return rows_sent
 
 
@@ -261,7 +274,7 @@ def run_sync(
     postgres_connection: psycopg.Connection,
     *,
     dry_run: bool,
-    batch_size: int = 1000,
+    batch_size: int = 200,
 ) -> dict[str, Any]:
     if batch_size < 1:
         raise ValueError("batch_size must be positive")
@@ -290,17 +303,38 @@ def run_sync(
         if not all(status == "present" for status in target_schema.values()):
             raise RuntimeError(f"Target schema is not writable: {target_schema}")
 
+        target_cursor.execute(
+            "CREATE TEMP TABLE IF NOT EXISTS sync_hashes "
+            "(row_hash CHAR(64) PRIMARY KEY) ON COMMIT DROP"
+        )
         rows_sent = 0
         for table in SYNC_TABLE_COLUMNS:
+            target_cursor.execute("TRUNCATE TABLE sync_hashes")
             source_cursor = duck_connection.execute(_source_query(table))
-            rows_sent += _insert_batches(target_cursor, table, source_cursor, batch_size)
+            rows_sent += _insert_batches(
+                target_cursor,
+                table,
+                source_cursor,
+                batch_size,
+                hash_table="sync_hashes",
+            )
 
+        target_cursor.execute("TRUNCATE TABLE sync_hashes")
         metric_rows = _audit_metric_rows(audit_report)
         for start in range(0, len(metric_rows), batch_size):
             batch = metric_rows[start : start + batch_size]
             hashed = [(_row_hash("audit_metrics", row), *row) for row in batch]
             target_cursor.executemany(_insert_sql("audit_metrics"), hashed)
+            target_cursor.executemany(
+                "INSERT INTO sync_hashes (row_hash) VALUES (%s) "
+                "ON CONFLICT (row_hash) DO NOTHING",
+                [(row[0],) for row in hashed],
+            )
             rows_sent += len(hashed)
+        target_cursor.execute(
+            'DELETE FROM "audit_metrics" '
+            "WHERE row_hash NOT IN (SELECT row_hash FROM sync_hashes)"
+        )
 
         report.update(
             {
@@ -315,7 +349,7 @@ def run_sync(
 def _argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Validate schema and volumes without writing")
-    parser.add_argument("--batch-size", type=int, default=1000)
+    parser.add_argument("--batch-size", type=int, default=200)
     parser.add_argument("--duckdb-path", help="Optional local DuckDB path override")
     return parser
 

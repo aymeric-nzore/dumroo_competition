@@ -178,3 +178,19 @@ def test_api_endpoints_with_cohort_of_ten(
         audit = client.get("/audit/report")
         assert audit.status_code == 200
         assert audit.json()["research_question"]["patient_count"] == 10
+
+
+def test_health_suppresses_table_counts_below_ten(
+    dataset_factory, pipeline_runner, patient_row, monkeypatch
+):
+    data_dir = dataset_factory(**_eligible_rows(patient_row, 1))
+    _, database = pipeline_runner(data_dir)
+    monkeypatch.setattr(app.state, "db_path", str(database), raising=False)
+
+    with TestClient(app) as client:
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    tables = response.json()["tables"]
+    assert tables["patients_anon"] is None
+    assert tables["quarantine_log"] is None

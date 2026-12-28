@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "aymeric-nzore", email = "aymeric.nzore2024@esatic.edu.ci" }
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.1",
     "fastapi[mcp,standard]>=0.169.0",

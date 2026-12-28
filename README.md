@@ -39,6 +39,8 @@ npm install
 npm run dev
 ```
 
+The API uses DuckDB by default. Set `DATA_BACKEND=supabase` to read the synchronized PostgreSQL tables; the local pipeline remains DuckDB.
+
 Copy `.env.example` to `.env` and provide local secrets. Never commit `.env`, CSV files, or DuckDB databases.
 
 ## Repository layout
@@ -46,7 +48,8 @@ Copy `.env.example` to `.env` and provide local secrets. Never commit `.env`, CS
 - `src/pipeline/`: deterministic DuckDB ingest, normalization, privacy, metrics, and Supabase synchronization.
 - `src/agent/`: Pydantic/LangGraph query generation and auto-repair.
 - `src/api/`: FastAPI application.
-- `api/`: Vercel Python serverless entrypoint, mounted below `/api`.
+- `src/db.py`: DuckDB/Supabase connection and SQL dialect selection.
+- `main.py`: Vercel FastAPI entrypoint, mounted below `/api`.
 - `frontend/`: Next.js App Router dashboard.
 - `tests/`: pipeline, agent, API, and synchronization tests.
 
@@ -69,9 +72,9 @@ in `frontend/.env.local`; no backend credentials belong in the frontend.
 
 Use two Vercel projects from this repository:
 
-1. **Backend**: root directory `.`, Python framework/other, and the `api/[...path].py` serverless entrypoint. Install `requirements.txt` through the Python build. Configure backend secrets, `FRONTEND_URL` for CORS, and production database settings in Vercel environment variables.
-2. **Frontend**: set its root directory to `frontend` and configure `NEXT_PUBLIC_API_URL` with the backend URL.
+1. **Backend**: root directory `.`, Python 3.12, and the root `main.py` FastAPI entrypoint. Vercel uses `pyproject.toml` and `uv.lock` for dependencies. Configure `DATA_BACKEND=supabase`, `DATABASE_URL`, backend secrets, and `FRONTEND_URL` for CORS in Vercel environment variables.
+2. **Frontend**: set its root directory to `frontend` and configure `NEXT_PUBLIC_API_URL` with the backend URL including `/api`, for example `https://<backend>.vercel.app/api`.
 
-**Persistent data requirement:** local DuckDB files and CSV ingestion are development-only. Vercel serverless filesystem is ephemeral, so the production backend must use an external persistent database such as Supabase/PostgreSQL. Do not commit or package the local DuckDB file as a substitute.
+**Persistent data requirement:** local DuckDB files and CSV ingestion are development-only. Set `DATA_BACKEND=supabase` in production and ensure the anonymous, audit, quarantine-summary, and audit-metrics tables exist in Supabase. Do not commit or package the local DuckDB file as a substitute.
 
 The API privacy gate suppresses cohort counts below 10 with HTTP 403.

@@ -96,3 +96,23 @@ def test_batch_insert_is_limited_to_allowlisted_tables():
     assert all("ON CONFLICT (row_hash) DO NOTHING" in batch[0] for batch in target.batches)
     with pytest.raises(ValueError):
         _source_query("quarantine_log")
+
+
+def test_insert_batches_removes_stale_hashes_when_tracking_source_rows():
+    source = FakeSourceCursor([("anon-1", "1980-01-01", None, "F")])
+    target = FakeTargetCursor()
+
+    sent = _insert_batches(
+        target,
+        "patients_anon",
+        source,
+        batch_size=2,
+        hash_table="sync_hashes",
+    )
+
+    assert sent == 1
+    assert any("sync_hashes" in batch[0] for batch in target.batches)
+    assert any(
+        'DELETE FROM "patients_anon"' in query and "NOT IN" in query
+        for query in target.queries
+    )

@@ -43,6 +43,22 @@ eligible AS (
 SELECT count(*) AS patient_count FROM eligible
 """
 
+POSTGRES_RESEARCH_QUESTION_SQL = RESEARCH_QUESTION_SQL.replace(
+    "INTERVAL 18 YEARS", "INTERVAL '18 years'"
+)
+
+
+def count_research_question(
+    connection: Any, *, dialect: str = "duckdb"
+) -> int:
+    if dialect == "duckdb":
+        sql = RESEARCH_QUESTION_SQL
+    elif dialect == "postgresql":
+        sql = POSTGRES_RESEARCH_QUESTION_SQL
+    else:
+        raise ValueError(f"Unsupported SQL dialect: {dialect}")
+    return int(connection.execute(sql).fetchone()[0])
+
 
 def _count(connection: duckdb.DuckDBPyConnection, table: str) -> int:
     return connection.execute(f"SELECT count(*) FROM {quote_identifier(table)}").fetchone()[0]
@@ -89,10 +105,70 @@ def _cleaning_audit(connection: duckdb.DuckDBPyConnection) -> list[dict[str, Any
     return report
 
 
-def build_audit_report(connection: duckdb.DuckDBPyConnection) -> dict[str, Any]:
+def _supabase_quarantine(connection: Any) -> dict[str, Any]:
+    rows = connection.execute(
+        """
+        SELECT source_file, reason, rule_name, row_count
+        FROM quarantine_summary
+        ORDER BY source_file, reason, rule_name
+        """
+    ).fetchall()
+    report: dict[str, Any] = {
+        "total_rows": 0,
+        "by_source_file": {},
+        "by_reason": {},
+        "by_rule": {},
+    }
+    for source_file, reason, rule_name, row_count in rows:
+        count = int(row_count)
+        report["total_rows"] += count
+        for key, value in (
+            ("by_source_file", source_file),
+            ("by_reason", reason),
+            ("by_rule", rule_name),
+        ):
+            label = str(value)
+            report[key][label] = report[key].get(label, 0) + count
+    return report
+
+
+def _build_supabase_audit_report(connection: Any) -> dict[str, Any]:
+    patient_count = count_research_question(connection, dialect="postgresql")
+    table_counts = {
+        table: {"anonymous_rows": _count(connection, f"{table}_anon")}
+        for table in CSV_SCHEMAS
+    }
+    return {
+        "research_question": {
+            "patient_count": patient_count,
+            "count": patient_count,
+            "criteria": {
+                "age_at_first_metformin_minimum_years": 18,
+                "diagnosis_snomed_code": SNOMED_DIABETES_CODE,
+                "metformin_generic_name": METFORMIN_GENERIC_NAME,
+                "hba1c_loinc_code": HBA1C_LOINC_CODE,
+                "hba1c_strictly_greater_than_percent": 5.7,
+                "hba1c_date_strictly_after_first_metformin": True,
+            },
+            "sql": POSTGRES_RESEARCH_QUESTION_SQL.strip(),
+        },
+        "table_counts": table_counts,
+        "cleaning_audit": _cleaning_audit(connection),
+        "quarantine": _supabase_quarantine(connection),
+    }
+
+
+def build_audit_report(
+    connection: Any, *, dialect: str = "duckdb"
+) -> dict[str, Any]:
     """Build an aggregate-only report; raw quarantine rows are never serialized."""
 
-    patient_count = int(connection.execute(RESEARCH_QUESTION_SQL).fetchone()[0])
+    if dialect == "postgresql":
+        return _build_supabase_audit_report(connection)
+    if dialect != "duckdb":
+        raise ValueError(f"Unsupported SQL dialect: {dialect}")
+
+    patient_count = count_research_question(connection, dialect=dialect)
     table_counts: dict[str, dict[str, int]] = {}
     for table in CSV_SCHEMAS:
         table_counts[table] = {
